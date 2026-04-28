@@ -1,6 +1,6 @@
 import { EmptyState } from "../components/EmptyState";
 import { StreamRow, type StreamRowData } from "../components/StreamRow";
-import { formatMonthlyScheduleSummary } from "./schedule";
+import { createRate, formatRate, type StreamInterval, type SupportedAsset } from "../lib/amount";
 
 export type StreamsViewState = "empty" | "loading" | "populated";
 
@@ -19,39 +19,59 @@ const streamListCopy = {
   primaryCta: "Create Stream",
 } as const;
 
-const adaMonthlySchedule = formatMonthlyScheduleSummary({
-  anchorDay: 31,
-  monthlyAmount: 120,
-  startDateUtc: new Date(Date.UTC(2025, 0, 31)),
-  displayTimeZone: "utc",
-});
+type StreamSeed = Omit<StreamRowData, "rate"> & {
+  asset: SupportedAsset;
+  interval: StreamInterval;
+  rateAmount: string;
+};
 
-export const mockStreams: StreamRowData[] = [
+const streamSeeds: StreamSeed[] = [
   {
+    asset: "XLM",
     id: "stream-ada",
+    interval: "month",
     nextAction: "Pause",
-    rate: "120 XLM / month",
+    rateAmount: "120",
     recipient: "Ada Creative Studio",
     schedule: adaMonthlySchedule.label,
     status: "active",
   },
   {
+    asset: "XLM",
     id: "stream-kemi",
+    interval: "week",
     nextAction: "Start",
-    rate: "32 XLM / week",
+    rateAmount: "32",
     recipient: "Kemi Onboarding Support",
     schedule: "Draft stream ready to launch",
     status: "draft",
   },
   {
+    asset: "XLM",
     id: "stream-yusuf",
+    interval: "day",
     nextAction: "Withdraw",
-    rate: "18 XLM / day",
+    rateAmount: "18",
     recipient: "Yusuf QA Partnership",
     schedule: "Ended yesterday with funds available",
     status: "ended",
   },
 ];
+
+function renderRateOrFallback(rateAmount: string, asset: SupportedAsset, interval: StreamInterval): string {
+  const rateResult = createRate(rateAmount, asset, interval);
+
+  if (!rateResult.ok) {
+    return "Invalid rate";
+  }
+
+  return formatRate(rateResult.value);
+}
+
+export const mockStreams: StreamRowData[] = streamSeeds.map(({ asset, interval, rateAmount, ...stream }) => ({
+  ...stream,
+  rate: renderRateOrFallback(rateAmount, asset, interval),
+}));
 
 type StreamsPageContentProps = {
   state?: StreamsViewState;
